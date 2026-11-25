@@ -1,0 +1,205 @@
+/*
+ * Design tokens and shared controls.
+ *
+ * Every colour comes from Nextcloud's theme variables, so the app follows
+ * light, dark and high-contrast themes and the instance's primary colour
+ * without theme code of its own. Sizes follow Nextcloud's own scale
+ * (element radius, clickable area) so the app sits naturally inside it.
+ *
+ * The type scale is deliberately small and fixed: 12 / 13 / 14 / 15 / 20 px,
+ * weights 400, 500 and 600 only. Weight marks state (unread), not decoration.
+ */
+#content.app-tidings {
+	/* Nextcloud gives app content a padded box; the app draws its own panes. */
+	overflow: hidden;
+	overflow: clip;
+}
+
+#tidings-app, .tg {
+	--tg-bg: var(--color-main-background);
+	--tg-text: var(--color-main-text);
+	--tg-muted: var(--color-text-maxcontrast);
+	--tg-hover: var(--color-background-hover);
+	--tg-soft: var(--color-background-dark);
+	--tg-pane: color-mix(in srgb, var(--color-background-dark) 45%, var(--color-main-background));
+	--tg-border: var(--color-border);
+	--tg-hairline: color-mix(in srgb, var(--color-border) 70%, transparent);
+	--tg-border-strong: var(--color-border-dark);
+	--tg-primary: var(--color-primary-element);
+	--tg-on-primary: var(--color-primary-element-text);
+	--tg-primary-soft: var(--color-primary-element-light);
+	--tg-on-primary-soft: var(--color-primary-element-light-text);
+	--tg-selected: color-mix(in srgb, var(--color-primary-element) 11%, var(--color-main-background));
+	/* Nextcloud 32+: --color-error is a background tone, -text the readable one. */
+	--tg-error: var(--color-error-text, #b00020);
+	--tg-error-bg: color-mix(in srgb, var(--color-error, #d91f26) 12%, var(--color-main-background));
+	--tg-success: var(--color-success-text, #1a7f37);
+	--tg-star: #d9940b;
+	--tg-radius: var(--border-radius-element, 8px);
+	--tg-radius-lg: var(--border-radius-container, 12px);
+	--tg-font: var(--font-face, system-ui, sans-serif);
+	--tg-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 2px 8px rgba(0, 0, 0, .05);
+	--tg-shadow-lg: 0 16px 48px rgba(0, 0, 0, .16), 0 2px 6px rgba(0, 0, 0, .06);
+	/* Avatar tones: soft on light, deep on dark. The hue comes per person. */
+	--tg-av-sat: 45%;
+	--tg-av-bg: 90%;
+	--tg-av-fg: 32%;
+	--tg-ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+body[data-themes*="dark"] #tidings-app,
+body[data-themes*="dark"] .tg {
+	--tg-av-sat: 30%;
+	--tg-av-bg: 26%;
+	--tg-av-fg: 84%;
+	--tg-selected: color-mix(in srgb, var(--color-primary-element) 22%, var(--color-main-background));
+	--tg-star: #f0b429;
+	--tg-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 2px 8px rgba(0, 0, 0, .3);
+	--tg-shadow-lg: 0 18px 56px rgba(0, 0, 0, .6);
+}
+
+@media (prefers-color-scheme: dark) {
+	body:not([data-themes*="light"]):not([data-themes*="dark"]) #tidings-app,
+	body[data-themes*="default"] #tidings-app {
+		--tg-av-sat: 30%;
+		--tg-av-bg: 26%;
+		--tg-av-fg: 84%;
+		--tg-selected: color-mix(in srgb, var(--color-primary-element) 22%, var(--color-main-background));
+		--tg-star: #f0b429;
+	}
+}
+
+#tidings-app {
+	overflow: clip;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	display: flex;
+	font-family: var(--tg-font);
+	font-size: 14px;
+	color: var(--tg-text);
+	background: var(--tg-bg);
+	-webkit-font-smoothing: antialiased;
+}
+
+.tg-sr-only {
+	position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Shared buttons. Prefixed with the root class to outrank Nextcloud's global button rule. */
+.tg-root .tg-btn {
+	display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+	height: 34px; padding: 0 14px; border-radius: var(--tg-radius); border: 1px solid var(--tg-border);
+	font: 500 13.5px/1 var(--tg-font); cursor: pointer; white-space: nowrap; text-decoration: none;
+	background: var(--tg-bg); color: var(--tg-text);
+	transition: background .12s, border-color .12s, box-shadow .12s;
+	margin: 0; min-height: 0;
+}
+.tg-root .tg-btn:hover { background: var(--tg-hover); }
+.tg-root .tg-btn:focus-visible { outline: 2px solid var(--tg-primary); outline-offset: 2px; }
+.tg-root .tg-btn--primary { background: var(--tg-primary); color: var(--tg-on-primary); border-color: transparent; }
+.tg-root .tg-btn--primary:hover { background: var(--tg-primary); box-shadow: inset 0 0 0 100px rgba(0, 0, 0, .08); }
+.tg-root .tg-btn--ghost { background: transparent; border-color: transparent; }
+.tg-root .tg-btn--ghost:hover { background: var(--tg-hover); }
+.tg-root .tg-btn--danger { color: var(--tg-error); }
+.tg-root .tg-btn[disabled] { opacity: .5; cursor: default; box-shadow: none; }
+
+.tg-root .tg-icon-btn {
+	display: inline-flex; align-items: center; justify-content: center;
+	width: 32px; height: 32px; border-radius: var(--tg-radius); border: 0; padding: 0; margin: 0; min-height: 0;
+	background: transparent; color: var(--tg-muted); cursor: pointer; flex: none;
+	transition: background .12s, color .12s;
+}
+.tg-root .tg-icon-btn:hover { background: var(--tg-hover); color: var(--tg-text); }
+.tg-root .tg-icon-btn:focus-visible { outline: 2px solid var(--tg-primary); outline-offset: 1px; }
+.tg-root .tg-icon-btn--active { color: var(--tg-primary); }
+.tg-root .tg-icon-btn[disabled] { opacity: .35; cursor: default; background: transparent; }
+
+/* Inputs used in dialogs. */
+.tg-root .tg-input {
+	width: 100%; height: 36px; min-height: 0; margin: 0; padding: 0 10px;
+	border: 1px solid var(--tg-border-strong); border-radius: var(--tg-radius);
+	background: var(--tg-bg); color: var(--tg-text); font: 14px var(--tg-font); box-shadow: none;
+}
+.tg-root .tg-input:focus { outline: none; border-color: var(--tg-primary); box-shadow: 0 0 0 1px var(--tg-primary); }
+.tg-field { display: flex; flex-direction: column; gap: 5px; }
+.tg-field > span { font-size: 12.5px; font-weight: 500; color: var(--tg-muted); }
+
+/* Keyboard key caps. */
+.tg-kbd {
+	display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px;
+	border-radius: 5px; border: 1px solid var(--tg-border-strong); border-bottom-width: 2px;
+	font: 500 12px/1 var(--tg-font); color: var(--tg-text); background: var(--tg-bg);
+}
+
+/* Shared popover menu. */
+.tg-menu {
+	position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 200px; padding: 4px;
+	border-radius: var(--tg-radius-lg); background: var(--tg-bg); border: 1px solid var(--tg-border); box-shadow: var(--tg-shadow-lg);
+	display: flex; flex-direction: column; max-height: 60vh; overflow-y: auto;
+}
+.tg-root .tg-menu button {
+	display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; margin: 0; min-height: 0;
+	border: 0; border-radius: 6px; background: transparent; color: var(--tg-text); font: 13.5px var(--tg-font); text-align: left; cursor: pointer;
+}
+.tg-root .tg-menu button:hover, .tg-root .tg-menu button:focus-visible { background: var(--tg-hover); outline: none; }
+.tg-menu svg { color: var(--tg-muted); flex: none; }
+.tg-menu__sep { height: 1px; margin: 4px 6px; background: var(--tg-hairline); }
+
+/* A small dot in an account's colour. */
+.tg-acct-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: hsl(var(--h) 60% 52%); }
+
+.tg-spin { animation: tg-spin 0.9s linear infinite; }
+@keyframes tg-spin { to { transform: rotate(360deg); } }
+
+.tg-fade-enter-active, .tg-fade-leave-active { transition: opacity .18s var(--tg-ease), transform .18s var(--tg-ease); }
+.tg-fade-enter-from, .tg-fade-leave-to { opacity: 0; transform: translateY(6px); }
+
+/* Skeleton shimmer while content loads. */
+.tg-skel {
+	display: block;
+	background: linear-gradient(90deg, var(--tg-hover) 0%, var(--tg-soft) 50%, var(--tg-hover) 100%);
+	background-size: 200% 100%; animation: tg-shimmer 1.3s ease-in-out infinite; border-radius: 4px;
+}
+@keyframes tg-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Empty states: an icon and a short label, centred. */
+.tg-empty {
+	flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+	padding: 48px 16px; color: var(--tg-muted); font-size: 14px; text-align: center;
+}
+.tg-empty svg { opacity: .55; }
+
+@media (prefers-reduced-motion: reduce) {
+	.tg-spin, .tg-skel { animation: none; }
+	.tg-fade-enter-active, .tg-fade-leave-active { transition: none; }
+}
+
+/* Switches and the settings sub-pages (out of office, rules). */
+.tg-root .tg-switch { position: relative; width: 40px; height: 24px; flex: none; margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 12px; background: var(--tg-border-strong); cursor: pointer; transition: background .16s; }
+.tg-switch[aria-checked="true"] { background: var(--tg-primary); }
+.tg-switch__knob { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .16s var(--tg-ease); }
+.tg-switch[aria-checked="true"] .tg-switch__knob { transform: translateX(16px); }
+.tg-panel { display: flex; flex-direction: column; gap: 12px; }
+.tg-panel__loading { display: flex; justify-content: center; padding: 32px 0; color: var(--tg-muted); }
+.tg-panel__row { display: flex; gap: 12px; }
+.tg-panel__row > .tg-field { flex: 1; min-width: 0; }
+.tg-panel__switch { display: flex; align-items: center; justify-content: space-between; font-weight: 500; font-size: 14px; }
+.tg-root .tg-panel__text { height: auto; min-height: 120px; padding: 8px 10px; resize: vertical; font: 14px/1.45 var(--tg-font); }
+.tg-panel__h { margin: 8px 0 0; font-size: 12px; font-weight: 600; color: var(--tg-muted); }
+.tg-panel__none { margin: 0; font-size: 13px; color: var(--tg-muted); }
+.tg-panel__error { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: 13px; color: var(--tg-error); }
+.tg-panel__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.tg-check { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; }
+.tg-root .tg-check input { margin: 0; width: 16px; height: 16px; accent-color: var(--tg-primary); }
+@media (max-width: 480px) { .tg-panel__row { flex-direction: column; } }
+.tg-switch__busy { position: absolute; left: -20px; top: 5px; color: var(--tg-muted); }
+
+/*
+ * Nextcloud gives every focused <button> a light background
+ * (button:not(...):focus, specificity 0,4,1), which washed out a focused
+ * primary button or switch. The app's root id outranks it.
+ */
+#tidings-app .tg-btn--primary:not([disabled]):is(:focus, :hover) { background: var(--tg-primary); color: var(--tg-on-primary); }
+#tidings-app .tg-switch:is(:focus, :hover) { background: var(--tg-border-strong); }
+#tidings-app .tg-switch[aria-checked="true"]:is(:focus, :hover) { background: var(--tg-primary); }

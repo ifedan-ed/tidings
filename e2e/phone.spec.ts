@@ -1,0 +1,175 @@
+/** The app at phone width: one pane at a time, drawer for folders, full-screen composer and dialogs. */
+import { expect, test, type Page } from '@playwright/test'
+
+/** The element sits fully inside the viewport, and the layout has not shifted sideways. */
+async function expectOnScreen(page: Page, selector: string) {
+	await page.waitForTimeout(400)
+	const box = (await page.locator(selector).boundingBox())!
+	const width = page.viewportSize()!.width
+	expect(box.x).toBeGreaterThanOrEqual(0)
+	expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5)
+	expect(await page.locator('.tg').evaluate((el) => el.scrollLeft)).toBe(0)
+}
+import { expectNoListOverlap, frameText, openApp, row, shot } from './support/app'
+import { deletePath, putFile } from './support/dav'
+import { env } from './support/env'
+import { deliver } from './support/seed.mjs'
+
+test('phone: list, read, back, folders, compose, settings, search', async ({ page }, info) => {
+	await openApp(page)
+	await expectNoListOverlap(page)
+	await shot(page, info, 'inbox')
+	await row(page, 'Appointment on Thursday at 10:30').click()
+	await expect(page.locator('.tg-reader__subject')).toBeInViewport()
+	expect(await frameText(page)).toContain('Dr Okafor')
+	await shot(page, info, 'read')
+	await page.getByRole('button', { name: 'Back' }).click()
+	await expect(page.locator('.tg-list__name')).toBeInViewport()
+	await page.getByRole('button', { name: 'Folders' }).click()
+	await expect(page.locator('.tg-side')).toBeInViewport()
+	await shot(page, info, 'folders')
+	await page.locator('.tg-side').getByRole('button', { name: 'Add account' }).click()
+	await expect(page.getByRole('dialog', { name: 'Add account' })).toBeVisible()
+	await expectOnScreen(page, '.tg-dialog__panel')
+	await shot(page, info, 'add-account')
+	await page.getByRole('dialog', { name: 'Add account' }).getByRole('button', { name: 'Close' }).click()
+	await page.getByRole('button', { name: 'Folders' }).click()
+	await page.locator('.tg-side').getByRole('button', { name: 'Settings' }).click()
+	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+	await expectOnScreen(page, '.tg-dialog__panel')
+	await shot(page, info, 'settings')
+	await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close' }).click()
+	await page.getByRole('button', { name: 'Folders' }).click()
+	await page.locator('.tg-side__item', { hasText: 'Inbox' }).first().click()
+	await page.getByRole('button', { name: 'New message' }).last().click()
+	await expect(page.locator('.tg-compose')).toBeVisible()
+	await shot(page, info, 'compose')
+	await page.locator('.tg-compose').getByRole('button', { name: 'Close' }).click()
+	await page.locator('.tg-search input').fill('jollof')
+	await expect(page.locator('.tg-list__name')).toHaveText('Search')
+	await expect(page.locator('.tg-row').first()).toBeVisible()
+	await shot(page, info, 'search')
+})
+
+test('phone: a file over the limit waits as a link offer', async ({ page }, info) => {
+	await putFile('Big lecture notes 3.pdf', Buffer.alloc(51 * 1000 * 1000, 7), 'application/pdf')
+	await openApp(page)
+	await page.getByRole('button', { name: 'New message' }).last().click()
+	await page.locator('.tg-compose').getByRole('button', { name: 'Nextcloud' }).click()
+	const picker = page.getByRole('dialog', { name: /Attach from Nextcloud/ })
+	await picker.getByText('Big lecture notes 3.pdf', { exact: false }).first().click()
+	await picker.getByRole('button', { name: 'Attach' }).click()
+	const chip = page.locator('.tg-file', { hasText: 'Big lecture notes 3.pdf' })
+	await expect(chip.getByRole('button', { name: 'Send as link' })).toBeVisible()
+	await expectOnScreen(page, '.tg-file')
+	await shot(page, info, 'compose-too-big')
+	await page.locator('.tg-compose').getByRole('button', { name: 'Discard' }).click()
+	await deletePath('Big lecture notes 3.pdf')
+})
+
+test('phone: an invitation card fits the screen', async ({ page }, info) => {
+	const subject = `Invitation: Phone sync ${Date.now().toString(36)}`
+	const at = new Date(Date.now() + 3 * 86400000)
+	at.setUTCHours(9, 0, 0, 0)
+	const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')
+	const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tidings e2e//EN', 'METHOD:REQUEST', 'BEGIN:VEVENT', `UID:${subject.replace(/\W/g, '')}@example.test`,
+		`DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(at)}`, `DTEND:${stamp(new Date(at.getTime() + 1800000))}`, 'SUMMARY:Phone sync', 'LOCATION:Conference room on the third floor, next to the kitchen',
+		`ORGANIZER;CN=Test Two:mailto:${env('MAIL_USER2')}`, `ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${env('MAIL_USER')}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n')
+	await deliver({ fromUser: env('MAIL_USER2'), fromPass: env('MAIL_PASS2'), to: env('MAIL_USER'), subject, body: 'Calendar message', attachment: { name: 'invite.ics', type: 'text/calendar', data: ics } })
+	await openApp(page)
+	await row(page, subject).click({ timeout: 30_000 })
+	await expect(page.locator('.tg-invite')).toContainText('Phone sync')
+	await expectOnScreen(page, '.tg-invite')
+	await shot(page, info, 'invitation')
+})
+
+test('phone: "Add to calendar" dialog', async ({ page }, info) => {
+	await openApp(page)
+	await row(page, 'Your booking LOS-LHR is confirmed').click()
+	await page.locator('.tg-card__hint').first().getByRole('button', { name: 'Add to calendar' }).click()
+	await expect(page.getByRole('dialog', { name: 'Add to calendar' })).toBeVisible()
+	await expectOnScreen(page, '.tg-dialog__panel')
+	await shot(page, info, 'add-to-calendar')
+	await page.getByRole('dialog', { name: 'Add to calendar' }).getByRole('button', { name: 'Cancel' }).click()
+})
+
+test('phone: contact details from a signature', async ({ page }, info) => {
+	const subject = `Signature ${Date.now().toString(36)}`
+	await deliver({ fromUser: env('MAIL_USER2'), fromPass: env('MAIL_PASS2'), to: env('MAIL_USER'), subject, body: 'Hi,\n\n-- \nTest Two\nHead of Rollout | Contoso GmbH\nTel: +49 30 1234 5678\n' })
+	await openApp(page)
+	await row(page, subject).click({ timeout: 30_000 })
+	await page.locator('.tg-card__details').click()
+	await expectOnScreen(page, '.tg-dialog__panel')
+	await shot(page, info, 'contact-from-signature')
+	await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+})
+
+test('phone: snooze, send later, reminder, unsubscribe and block dialogs', async ({ page }, info) => {
+	const subject = `Phone list mail ${Date.now().toString(36)}`
+	await deliver({ fromUser: env('MAIL_USER2'), fromPass: env('MAIL_PASS2'), to: env('MAIL_USER'), subject, body: 'News.', headers: { 'List-Unsubscribe': '<https://example.org/u>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } })
+	await openApp(page)
+	await row(page, subject).click({ timeout: 30_000 })
+	await page.getByRole('button', { name: 'Snooze', exact: true }).click()
+	await expectOnScreen(page, '.tg-dialog__panel')
+	await shot(page, info, 'snooze')
+	await page.getByRole('dialog', { name: 'Snooze until' }).getByRole('button', { name: 'Close' }).click()
+	await expect(page.locator('.tg-card__details', { hasText: 'Unsubscribe' })).toBeInViewport()
+	await shot(page, info, 'unsubscribe-button')
+	await page.locator('.tg-card').last().getByRole('button', { name: 'More' }).click()
+	await expectOnScreen(page, '.tg-card .tg-menu')
+	await shot(page, info, 'message-menu')
+	await page.getByRole('menuitem', { name: /^Block/ }).click()
+	await expectOnScreen(page, '.tg-dialog__panel')
+	await shot(page, info, 'block')
+	await page.getByRole('dialog', { name: 'Block sender' }).getByRole('button', { name: 'Cancel' }).click()
+	await page.getByRole('button', { name: 'Back' }).click()
+	await page.getByRole('button', { name: 'New message' }).last().click()
+	const to = page.getByRole('combobox', { name: 'To' })
+	await to.fill(env('MAIL_USER2'))
+	await to.press('Enter')
+	await page.getByRole('button', { name: 'Send later' }).click()
+	await expectOnScreen(page, '.tg-dialog__panel')
+	await shot(page, info, 'send-later')
+	await page.getByRole('dialog', { name: 'Send later' }).getByRole('button', { name: 'Close' }).click()
+	await page.getByRole('button', { name: 'Remind me if no reply' }).click()
+	await page.getByRole('dialog', { name: 'Remind me if no reply' }).locator('.tg-when__choice').first().click()
+	await expect(page.locator('.tg-compose__remind')).toBeInViewport()
+	await expectOnScreen(page, '.tg-compose__foot')
+	await shot(page, info, 'remind-chip')
+})
+
+test('phone: out of office and rules', async ({ page }, info) => {
+	await openApp(page)
+	await page.getByRole('button', { name: 'Folders' }).click()
+	await page.locator('.tg-side').getByRole('button', { name: 'Settings' }).click()
+	const dialog = page.getByRole('dialog')
+	await dialog.getByRole('button', { name: 'Out of office' }).click()
+	await expect(dialog.getByLabel('Message')).toBeVisible()
+	await expectOnScreen(page, '.tg-dialog__panel')
+	await shot(page, info, 'out-of-office')
+	await dialog.getByRole('button', { name: 'Cancel' }).click()
+	await dialog.getByRole('button', { name: 'Rules' }).click()
+	await dialog.getByRole('button', { name: 'Add rule' }).click()
+	await expectOnScreen(page, '.tg-dialog__panel')
+	await shot(page, info, 'rules')
+})
+
+
+test('phone: indexing status and similar messages', async ({ page }, info) => {
+	await openApp(page)
+	await page.getByRole('button', { name: 'Folders' }).click()
+	await page.locator('.tg-side').getByRole('button', { name: 'Settings' }).click()
+	await expect(page.locator('.tg-set__progdetail').first()).toBeVisible({ timeout: 30_000 })
+	await expectOnScreen(page, '.tg-dialog__panel')
+	await shot(page, info, 'index-status')
+	await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close' }).click()
+	await page.getByRole('button', { name: 'Folders' }).click()
+	await page.locator('.tg-side__item', { hasText: 'Inbox' }).first().click()
+	await row(page, 'New sign-in from Chrome on Windows').click()
+	await page.locator('.tg-card').last().getByRole('button', { name: 'More' }).click()
+	await page.getByRole('menuitem', { name: 'Similar messages' }).click()
+	await expect(page.locator('.tg-list__name')).toHaveText('Similar messages')
+	await expect(page.locator('.tg-row').first()).toBeVisible()
+	await expectOnScreen(page, '.tg-list__head')
+	await shot(page, info, 'similar')
+})

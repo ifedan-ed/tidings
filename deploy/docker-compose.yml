@@ -1,0 +1,60 @@
+# The search-by-meaning service for Tidings: the Go indexer and its own
+# Qdrant. Qdrant sits only on the private "tidings" network; the indexer
+# also joins Nextcloud AIO's network so Nextcloud can reach it at
+# http://tidings-indexer:8080 and it can reach LiteLLM there.
+name: tidings
+
+services:
+  tidings-indexer:
+    image: tidings-indexer:local
+    build: ../indexer
+    container_name: tidings-indexer
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      LISTEN_ADDR: ":8080"
+      QDRANT_URL: http://tidings-qdrant:6333
+    # The image runs as distroless "nonroot" (uid 65532): create the
+    # folder with `install -d -o 65532 -g 65532 data/indexer` first.
+    volumes:
+      - ./data/indexer:/data
+    networks:
+      - tidings
+      - nextcloud-aio
+    depends_on:
+      tidings-qdrant:
+        condition: service_healthy
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "/tidings-indexer", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  tidings-qdrant:
+    image: qdrant/qdrant:v1.20.2
+    container_name: tidings-qdrant
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in .env}
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+    networks:
+      - tidings
+    mem_limit: 1g
+    healthcheck:
+      # The image has bash but no curl; /readyz needs no API key.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q 'all shards are ready' <&3"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  tidings:
+    internal: true
+  nextcloud-aio:
+    external: true

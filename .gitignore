@@ -1,0 +1,11 @@
+node_modules/
+/js/
+/css/
+vendor/
+test-results/
+playwright-report/
+e2e/.auth/
+deploy/.env
+deploy/data/
+e2e/screenshots/
+.phpunit.result.cache
